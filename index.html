@@ -1,0 +1,1426 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>PDF Signer</title>
+<style>
+  @font-face { font-family: "Great Vibes"; src: url(vendor/fonts/GreatVibes.woff2) format("woff2"); }
+  @font-face { font-family: "Dancing Script"; font-weight: 600; src: url(vendor/fonts/DancingScript.woff2) format("woff2"); }
+  @font-face { font-family: "Allura"; src: url(vendor/fonts/Allura.woff2) format("woff2"); }
+  @font-face { font-family: "Sacramento"; src: url(vendor/fonts/Sacramento.woff2) format("woff2"); }
+  @font-face { font-family: "Homemade Apple"; src: url(vendor/fonts/HomemadeApple.woff2) format("woff2"); }
+  @font-face { font-family: "Mrs Saint Delafield"; src: url(vendor/fonts/MrsSaintDelafield.woff2) format("woff2"); }
+  :root {
+    --bg: #f4f5f7; --panel: #ffffff; --ink: #1d2433; --muted: #667085;
+    --line: #dde1e7; --accent: #c8102e; --accent-soft: #fde8eb;
+    --zone: #1a73e8; --zone-soft: rgba(26,115,232,0.10);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--bg); }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 20px; background: var(--panel); border-bottom: 1px solid var(--line); }
+  header h1 { font-size: 18px; margin: 0; }
+  header p { margin: 0; color: var(--muted); font-size: 13px; }
+  header .right { display: flex; align-items: center; gap: 14px; }
+  .layout { display: grid; grid-template-columns: 360px 1fr; height: calc(100vh - 60px); }
+  aside { background: var(--panel); border-right: 1px solid var(--line); overflow-y: auto; padding: 14px; }
+  main { overflow: auto; padding: 24px; }
+  section.step { border: 1px solid var(--line); border-radius: 8px; padding: 12px; margin-bottom: 12px; }
+  section.step h2 { font-size: 14px; margin: 0 0 10px; }
+  section.step h2 span { display: inline-block; width: 22px; height: 22px; line-height: 22px; text-align: center; border-radius: 50%; background: var(--accent); color: #fff; font-size: 12px; margin-right: 6px; }
+  .drop { display: block; border: 2px dashed var(--line); border-radius: 8px; padding: 14px; text-align: center; color: var(--muted); cursor: pointer; }
+  .drop.over { border-color: var(--accent); background: var(--accent-soft); }
+  .drop input { display: none; }
+  button { font: inherit; border: 1px solid var(--line); background: #fff; border-radius: 6px; padding: 6px 11px; cursor: pointer; }
+  button:hover:not(:disabled) { border-color: var(--ink); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+  select, input[type=text] { font: inherit; padding: 5px 7px; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
+  .muted { color: var(--muted); font-size: 12.5px; }
+  .checker { background-color: #fff; background-image: linear-gradient(45deg,#e9ecf0 25%,transparent 25%),linear-gradient(-45deg,#e9ecf0 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#e9ecf0 75%),linear-gradient(-45deg,transparent 75%,#e9ecf0 75%); background-size: 14px 14px; background-position: 0 0,0 7px,7px -7px,-7px 0; }
+
+  /* Library */
+  #library { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .card { position: relative; border: 2px solid var(--line); border-radius: 8px; padding: 4px; cursor: grab; background: #fff; }
+  .card.active { border-color: var(--accent); }
+  .card .thumb { height: 64px; display: flex; align-items: center; justify-content: center; border-radius: 4px; }
+  .card .thumb img { max-width: 100%; max-height: 60px; pointer-events: none; }
+  .card .meta { font-size: 11.5px; padding: 2px 2px 0; display: flex; justify-content: space-between; gap: 4px; }
+  .card .meta b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .card .del { position: absolute; top: -8px; right: -8px; width: 20px; height: 20px; padding: 0; line-height: 16px; border-radius: 50%; font-size: 13px; color: var(--accent); display: none; }
+  .card:hover .del { display: block; }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; }
+  .chip { border: 1px solid var(--ink); border-radius: 16px; padding: 4px 12px; cursor: grab; user-select: none; background: #fff; font-size: 13px; }
+
+  /* Zones */
+  #zoneList { list-style: none; padding: 0; margin: 8px 0 0; max-height: 260px; overflow-y: auto; }
+  #zoneList li { display: grid; grid-template-columns: auto 1fr; gap: 4px 8px; padding: 6px 2px; border-bottom: 1px solid var(--line); font-size: 13px; }
+  #zoneList li small { color: var(--muted); display: block; }
+  #zoneList li select { grid-column: 2; font-size: 12px; padding: 3px 5px; }
+
+  /* Pages */
+  .page-wrap { position: relative; margin: 0 auto 24px; box-shadow: 0 2px 10px rgba(0,0,0,0.12); background: #fff; }
+  .page-wrap canvas { display: block; }
+  .page-wrap.droppable { outline: 3px solid rgba(200,16,46,0.35); }
+  .page-label { text-align: center; color: var(--muted); font-size: 12px; margin: -16px 0 18px; }
+  .overlay { position: absolute; inset: 0; }
+  .overlay.manual { cursor: copy; }
+  .zone { position: absolute; border: 2px dashed var(--zone); background: var(--zone-soft); border-radius: 4px; cursor: pointer; }
+  .zone .tag { position: absolute; top: -20px; left: -2px; background: var(--zone); color: #fff; font-size: 11px; padding: 1px 6px; border-radius: 3px; white-space: nowrap; }
+  .zone.filled { border-style: solid; border-color: #12a150; background: transparent; }
+  .zone.filled .tag { background: #12a150; }
+  .zone.target { border-style: solid; background: rgba(26,115,232,0.22); }
+  .zone.off { display: none; }
+  .ff { position: absolute; font-family: Arial, Helvetica, sans-serif; background: rgba(214,231,255,0.55); border: 1px solid rgba(26,115,232,0.5); border-radius: 2px; padding: 0 3px; color: #111; }
+  .ff:focus { outline: 2px solid var(--zone); background: rgba(214,231,255,0.85); }
+  textarea.ff { resize: none; }
+  input.ff[type=checkbox], input.ff[type=radio] { margin: 0; padding: 0; accent-color: var(--ink); }
+  .placed { position: absolute; border: 1px solid transparent; cursor: move; user-select: none; }
+  .placed:hover, .placed.sel { border-color: var(--accent); }
+  .placed img { width: 100%; height: 100%; display: block; pointer-events: none; }
+  .placed.text { white-space: pre; font-family: Arial, Helvetica, sans-serif; line-height: 1.2; }
+  .placed.text .t { display: block; outline: none; min-width: 1ch; }
+  .placed.text.editing { cursor: text; border-color: var(--zone); background: rgba(255,255,255,0.8); }
+  .placed .h { position: absolute; right: -7px; bottom: -7px; width: 14px; height: 14px; background: var(--accent); border-radius: 50%; cursor: nwse-resize; display: none; }
+  .placed .x { position: absolute; right: -10px; top: -10px; width: 20px; height: 20px; line-height: 17px; text-align: center; background: #fff; border: 1px solid var(--accent); color: var(--accent); border-radius: 50%; cursor: pointer; font-size: 13px; display: none; }
+  .placed:hover .h, .placed:hover .x, .placed.sel .h, .placed.sel .x { display: block; }
+  .empty { max-width: 540px; margin: 80px auto; text-align: center; color: var(--muted); }
+  .status { margin-top: 8px; font-size: 12.5px; color: var(--muted); min-height: 18px; }
+  .status.err { color: var(--accent); }
+
+  /* Creator dialog */
+  dialog { border: none; border-radius: 12px; padding: 0; width: min(880px, 95vw); box-shadow: 0 20px 60px rgba(0,0,0,0.3); }
+  dialog::backdrop { background: rgba(20,24,33,0.45); }
+  .dlg-head { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+  .dlg-head h3 { margin: 0; font-size: 16px; }
+  .dlg-tabs { display: flex; gap: 4px; padding: 10px 16px 0; flex-wrap: wrap; }
+  .dlg-tabs button.active { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .dlg-body { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding: 14px 16px; }
+  .pane { display: none; }
+  .pane.show { display: block; }
+  .pane label, .common label { display: block; font-size: 13px; margin-top: 8px; }
+  .pane label input[type=text], .pane label select, .common label input[type=text], .common label select { display: block; width: 100%; margin-top: 3px; }
+  .pane input[type=range] { width: 100%; }
+  .inline { display: inline-flex !important; gap: 6px; align-items: center; }
+  #cPreview { height: 300px; border: 1px solid var(--line); border-radius: 8px; display: flex; align-items: center; justify-content: center; }
+  #cPreview img { max-width: 95%; max-height: 280px; }
+  #drawPad { width: 100%; height: 160px; border: 1px solid var(--line); border-radius: 6px; background: #fff; touch-action: none; cursor: crosshair; }
+  .dlg-foot { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; border-top: 1px solid var(--line); }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>PDF Signer</h1>
+    <p>Files are processed in this browser only. Nothing is uploaded.</p>
+  </div>
+  <div class="right">
+    <label class="muted inline"><input type="checkbox" id="flatten"> Lock form fields after saving</label>
+    <button id="downloadBtn" class="primary" disabled>Download signed PDF</button>
+  </div>
+</header>
+
+<div class="layout">
+<aside>
+  <section class="step">
+    <h2><span>1</span>Choose a PDF</h2>
+    <label class="drop" id="pdfDrop">
+      <input type="file" id="pdfInput" accept="application/pdf">
+      <div id="pdfDropText">Drop a PDF here or click to browse</div>
+    </label>
+  </section>
+
+  <section class="step">
+    <h2><span>2</span>Signatures, initials and stamps</h2>
+    <div class="row" style="margin-top:0">
+      <button data-new="signature">Add signature</button>
+      <button data-new="initials">Add initials</button>
+      <button data-new="stamp">Add stamp or seal</button>
+    </div>
+    <div id="library" class="row"></div>
+    <div class="muted" id="libHint">Items are saved in this browser for next time. Click an item to select it, or drag it onto the page.</div>
+  </section>
+
+  <section class="step">
+    <h2><span>3</span>Places to sign</h2>
+    <div class="muted" id="zoneSummary">Load a PDF to find places that ask for a signature.</div>
+    <ul id="zoneList"></ul>
+    <label class="row muted"><input type="checkbox" id="autoDate" checked> Add the date next to each signature</label>
+    <div class="row">
+      <select id="dateFormat">
+        <option value="long">December 14, 2026</option>
+        <option value="dmy">14/12/2026</option>
+        <option value="mdy">12/14/2026</option>
+        <option value="iso">2026-12-14</option>
+        <option value="dlong">14 December 2026</option>
+      </select>
+    </div>
+    <div class="row">
+      <button id="signAllBtn" disabled>Sign all checked places</button>
+      <button id="clearAllBtn" disabled>Remove all</button>
+    </div>
+  </section>
+
+  <section class="step">
+    <h2><span>4</span>Fill in the form</h2>
+    <div class="muted" id="formSummary">Form fields in the PDF appear as blue boxes you can type into.</div>
+    <div class="row muted">Drag onto the page to add text anywhere, for example on a printed line:</div>
+    <div class="row chips">
+      <div class="chip" draggable="true" data-tool="text">Text</div>
+      <div class="chip" draggable="true" data-tool="date">Today's date</div>
+      <div class="chip" draggable="true" data-tool="check">X mark</div>
+      <select id="textColor" title="Text color"><option value="#111111">Black text</option><option value="#1f3a93">Blue text</option></select>
+    </div>
+    <div class="muted" style="margin-top:6px">Double-click added text to edit it.</div>
+    <label class="row muted"><input type="checkbox" id="manualMode"> Place the selected item by clicking the page</label>
+    <div class="status" id="status"></div>
+  </section>
+</aside>
+
+<main id="viewer">
+  <div class="empty">
+    <p>Open a PDF to begin. Places that ask for a signature are marked in blue, and form fields become editable. Create signatures, initials, stamps and seals in step 2, then drag them onto the page.</p>
+  </div>
+</main>
+</div>
+
+<dialog id="creator">
+  <div class="dlg-head">
+    <h3 id="cTitle">New item</h3>
+    <button id="cClose">Close</button>
+  </div>
+  <div class="dlg-tabs" id="cTabs">
+    <button data-tab="upload">Upload image</button>
+    <button data-tab="draw">Draw</button>
+    <button data-tab="type">Type</button>
+    <button data-tab="rubber">Rubber stamp</button>
+    <button data-tab="round">Office seal</button>
+    <button data-tab="cert">Certificate seal</button>
+  </div>
+  <div class="dlg-body">
+    <div>
+      <div class="common">
+        <label>Name <input type="text" id="cName" placeholder="For example: My signature"></label>
+        <label>Type
+          <select id="cKind"><option value="signature">Signature</option><option value="initials">Initials</option><option value="stamp">Stamp or seal</option></select>
+        </label>
+      </div>
+
+      <div class="pane" data-pane="upload">
+        <label class="drop" id="imgDrop" style="margin-top:10px">
+          <input type="file" id="imgInput" accept="image/*">
+          <div id="imgDropText">Drop a photo or scan of a signature or stamp</div>
+        </label>
+        <label>Background removal strength <input type="range" id="strength" min="1" max="100" value="50"></label>
+        <label>Ink color
+          <select id="upInk"><option value="original">Keep original color</option><option value="#111111">Black</option><option value="#1f3a93">Blue</option><option value="#b5121b">Red</option></select>
+        </label>
+      </div>
+
+      <div class="pane" data-pane="draw">
+        <label>Draw with the mouse, pen or finger</label>
+        <canvas id="drawPad"></canvas>
+        <div class="row">
+          <button id="clearPad">Clear</button>
+          <select id="drawInk"><option value="#111111">Black</option><option value="#1f3a93">Blue</option></select>
+          <label class="inline" style="margin:0">Thickness <input type="range" id="drawWidth" min="1" max="8" value="3"></label>
+        </div>
+      </div>
+
+      <div class="pane" data-pane="type">
+        <label>Text <input type="text" id="tText" placeholder="Your full name or initials"></label>
+        <label>Style
+          <select id="tFont">
+            <option>Great Vibes</option><option>Dancing Script</option><option>Allura</option>
+            <option>Sacramento</option><option>Homemade Apple</option><option>Mrs Saint Delafield</option>
+          </select>
+        </label>
+        <label>Ink color <select id="tInk"><option value="#111111">Black</option><option value="#1f3a93">Blue</option></select></label>
+      </div>
+
+      <div class="pane" data-pane="rubber">
+        <label>Main text <input type="text" id="rMain" value="APPROVED"></label>
+        <label>Second line (optional) <input type="text" id="rSub" placeholder="Organization or department"></label>
+        <label class="inline"><input type="checkbox" id="rDate" checked> Include today's date</label>
+      </div>
+
+      <div class="pane" data-pane="round">
+        <label>Text around the top <input type="text" id="oTop" placeholder="Organization name"></label>
+        <label>Text around the bottom (optional) <input type="text" id="oBottom" placeholder="City or registration number"></label>
+        <label>Center text, line 1 <input type="text" id="oC1" placeholder="For example: SEAL"></label>
+        <label>Center text, line 2 (optional) <input type="text" id="oC2"></label>
+      </div>
+
+      <div class="pane" data-pane="cert">
+        <label>Text around the top <input type="text" id="sTop" placeholder="Institution name"></label>
+        <label>Text around the bottom (optional) <input type="text" id="sBottom" placeholder="For example: EST. 1998"></label>
+        <label>Center text <input type="text" id="sC1" value="CERTIFIED"></label>
+        <label>Center small text (optional) <input type="text" id="sC2" placeholder="For example: 2026"></label>
+        <label class="inline"><input type="checkbox" id="sRibbon" checked> Ribbons</label>
+      </div>
+
+      <div class="pane" data-pane="rubber round cert" id="stampCommon">
+        <label>Color <select id="stColor"></select></label>
+        <label id="wearLabel">Ink wear (makes it look hand stamped) <input type="range" id="stWear" min="0" max="100" value="35"></label>
+        <label>Tilt <input type="range" id="stTilt" min="-15" max="15" value="-3"></label>
+      </div>
+      <p class="muted" id="sealNote" hidden>Only create seals and stamps that you are authorized to use.</p>
+    </div>
+    <div>
+      <div id="cPreview" class="checker"><span class="muted">Preview</span></div>
+    </div>
+  </div>
+  <div class="dlg-foot">
+    <span class="muted" id="cMsg"></span>
+    <button class="primary" id="cSave" disabled>Add to library</button>
+  </div>
+</dialog>
+
+<script src="vendor/pdf-lib.min.js"></script>
+<script type="module">
+import * as pdfjsLib from "./vendor/pdf.min.mjs";
+pdfjsLib.GlobalWorkerOptions.workerSrc = "./vendor/pdf.worker.min.mjs";
+
+const $ = (id) => document.getElementById(id);
+const state = {
+  pdfBytes: null, pdfDoc: null, fileName: "document.pdf",
+  pages: [],      // { pageNum, viewport, wrap, overlay, rotation }
+  zones: [],      // signature places: { id, pageNum, rect, label, kind, enabled, assetId, el }
+  dateZones: [],  // date places: { id, pageNum, rect }
+  fields: [],     // fillable form fields
+  placed: [],     // items on pages
+  assets: [],     // library: { id, kind, name, dataUrl, w, h }
+  activeAssetId: null,
+};
+let nextId = 1;
+window.__state = state; // used by the test script
+
+function setStatus(msg, isErr = false) { const s = $("status"); s.textContent = msg; s.classList.toggle("err", isErr); }
+function escapeHtml(s) { return String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+function mkCanvas(w, h) { const c = document.createElement("canvas"); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; }
+
+/* ================= Dates ================= */
+const MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+function formatDate(d, fmt) {
+  const dd = String(d.getDate()).padStart(2, "0"), mm = String(d.getMonth() + 1).padStart(2, "0"), y = d.getFullYear();
+  switch (fmt) {
+    case "dmy": return `${dd}/${mm}/${y}`;
+    case "mdy": return `${mm}/${dd}/${y}`;
+    case "iso": return `${y}-${mm}-${dd}`;
+    case "dlong": return `${d.getDate()} ${MONTHS[d.getMonth()]} ${y}`;
+    default: return `${MONTHS[d.getMonth()]} ${d.getDate()}, ${y}`;
+  }
+}
+const today = () => formatDate(new Date(), $("dateFormat").value);
+
+/* ================= File inputs ================= */
+function wireDrop(dropEl, inputEl, onFile) {
+  inputEl.addEventListener("change", () => inputEl.files[0] && onFile(inputEl.files[0]));
+  dropEl.addEventListener("dragover", (e) => { if (e.dataTransfer.types.includes("Files")) { e.preventDefault(); dropEl.classList.add("over"); } });
+  dropEl.addEventListener("dragleave", () => dropEl.classList.remove("over"));
+  dropEl.addEventListener("drop", (e) => {
+    e.preventDefault(); dropEl.classList.remove("over");
+    if (e.dataTransfer.files[0]) onFile(e.dataTransfer.files[0]);
+  });
+}
+wireDrop($("pdfDrop"), $("pdfInput"), loadPdf);
+
+/* ================= PDF loading ================= */
+async function loadPdf(file) {
+  try {
+    setStatus("Reading PDF...");
+    state.fileName = file.name.replace(/\.pdf$/i, "") + "-signed.pdf";
+    state.pdfBytes = new Uint8Array(await file.arrayBuffer());
+    state.pdfDoc = await pdfjsLib.getDocument({ data: state.pdfBytes.slice() }).promise;
+    $("pdfDropText").textContent = file.name;
+    Object.assign(state, { pages: [], zones: [], dateZones: [], fields: [], placed: [] });
+    const viewer = $("viewer"); viewer.innerHTML = "";
+    const maxWidth = Math.min(viewer.clientWidth - 48, 900);
+
+    for (let n = 1; n <= state.pdfDoc.numPages; n++) {
+      const page = await state.pdfDoc.getPage(n);
+      const base = page.getViewport({ scale: 1 });
+      const viewport = page.getViewport({ scale: maxWidth / base.width });
+      const dpr = window.devicePixelRatio || 1;
+      const wrap = document.createElement("div");
+      wrap.className = "page-wrap";
+      wrap.style.width = viewport.width + "px"; wrap.style.height = viewport.height + "px";
+      const canvas = mkCanvas(viewport.width * dpr, viewport.height * dpr);
+      canvas.style.width = viewport.width + "px"; canvas.style.height = viewport.height + "px";
+      const overlay = document.createElement("div"); overlay.className = "overlay";
+      wrap.append(canvas, overlay);
+      const label = document.createElement("div");
+      label.className = "page-label"; label.textContent = `Page ${n} of ${state.pdfDoc.numPages}`;
+      viewer.append(wrap, label);
+      await page.render({ canvasContext: canvas.getContext("2d"), viewport, transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : null }).promise;
+
+      const info = { pageNum: n, viewport, wrap, overlay, rotation: page.rotate || 0 };
+      state.pages.push(info);
+      overlay.addEventListener("click", (e) => onOverlayClick(e, info));
+      wireDropTarget(info);
+
+      const found = await analyzePage(page);
+      for (const z of found.zones) state.zones.push({ id: nextId++, pageNum: n, enabled: true, assetId: "", ...z });
+      for (const z of found.dateZones) state.dateZones.push({ id: nextId++, pageNum: n, ...z });
+      for (const f of found.fields) state.fields.push({ pageNum: n, ...f });
+    }
+    renderZones();
+    renderFields();
+    updateManualMode();
+    updateButtons();
+    setStatus(state.zones.length ? "" : "No signature places were found automatically. Drag an item from step 2 onto the page.");
+  } catch (err) {
+    console.error(err);
+    setStatus("This PDF could not be opened: " + err.message, true);
+  }
+}
+
+/* ================= Page analysis ================= */
+const SIGN_WORDS = /\b(signature|sign\s*here|signed|signatory|sign\b|signee|autograph)/i;
+const EXCLUDE_WORDS = /\b(signature\s+date|date\s+signed|print(ed)?\s+name|name\s+of\s+signatory)\b/i;
+const DATE_WORDS = /\bdate\b/i;
+const DATE_EXCLUDE = /\b(birth|expiry|expiration|due|issue|start|end|joining)\b/i;
+const UNDERSCORES = /_{4,}|\.{8,}/;
+
+const measureCtx = document.createElement("canvas").getContext("2d");
+measureCtx.font = "100px Helvetica, Arial, sans-serif";
+const measure = (s) => measureCtx.measureText(s).width;
+
+async function analyzePage(page) {
+  const zones = [], dateZones = [], fields = [];
+
+  for (const a of await page.getAnnotations()) {
+    if (a.subtype !== "Widget" || !a.fieldName) continue;
+    const rect = normRect(a.rect);
+    const name = a.fieldName + " " + (a.alternativeText || "");
+    if (a.fieldType === "Sig" || (a.fieldType === "Tx" && SIGN_WORDS.test(name) && !EXCLUDE_WORDS.test(name))) {
+      zones.push({ rect, label: a.alternativeText || a.fieldName, kind: "Form field" });
+    } else if (a.fieldType === "Tx" && !a.readOnly) {
+      fields.push({ type: "text", name: a.fieldName, rect, value: a.fieldValue || "", multiline: !!a.multiLine, maxLen: a.maxLen || 0, isDate: DATE_WORDS.test(name) });
+    } else if (a.fieldType === "Btn" && a.checkBox && !a.readOnly) {
+      fields.push({ type: "checkbox", name: a.fieldName, rect, value: !!a.fieldValue && a.fieldValue !== "Off", exportValue: a.exportValue });
+    } else if (a.fieldType === "Btn" && a.radioButton && !a.readOnly) {
+      fields.push({ type: "radio", name: a.fieldName, rect, value: a.fieldValue === a.buttonValue, exportValue: a.buttonValue });
+    } else if (a.fieldType === "Ch" && !a.readOnly) {
+      const v = Array.isArray(a.fieldValue) ? a.fieldValue[0] : a.fieldValue;
+      fields.push({ type: "choice", name: a.fieldName, rect, value: v || "", options: a.options || [] });
+    }
+  }
+
+  const text = await page.getTextContent();
+  const items = text.items.filter((it) => it.str && it.str.trim()).map((it) => ({
+    str: it.str, x: it.transform[4], y: it.transform[5], w: it.width,
+    h: it.height || Math.hypot(it.transform[2], it.transform[3]) || 10,
+  }));
+  const lines = await findHorizontalLines(page);
+  const sameLine = (a, b) => Math.abs(a.y - b.y) < Math.max(a.h, b.h) * 0.6;
+
+  // Finds the writing space that belongs to a label: underscores, a drawn line, or blank space.
+  function spaceFor(it, allowAbove, blankWidth) {
+    const fontH = Math.max(it.h, 8);
+    const m = it.str.match(UNDERSCORES);
+    if (m) {
+      const full = measure(it.str), k = full ? it.w / full : 0;
+      return { x1: it.x + measure(it.str.slice(0, m.index)) * k, x2: it.x + measure(it.str.slice(0, m.index + m[0].length)) * k, y: it.y, how: "underscores" };
+    }
+    const right = items.filter((o) => o !== it && sameLine(o, it) && o.x >= it.x + it.w - 2 && o.x - (it.x + it.w) < 60 && UNDERSCORES.test(o.str))
+      .sort((a, b) => a.x - b.x)[0];
+    if (right) return { x1: right.x, x2: right.x + right.w, y: right.y, how: "underscores" };
+    const seg = lines.filter((l) => l.x1 >= it.x + it.w - 4 && l.x1 - (it.x + it.w) < 40 && Math.abs(l.y - it.y) < fontH * 0.8)
+      .sort((a, b) => a.x1 - b.x1)[0];
+    if (seg) return { x1: seg.x1, x2: seg.x2, y: seg.y, how: "line" };
+    if (allowAbove) {
+      const segA = lines.filter((l) => l.y > it.y && l.y - it.y < fontH * 3 && l.x1 < it.x + it.w && l.x2 > it.x).sort((a, b) => a.y - b.y)[0];
+      if (segA) return { x1: segA.x1, x2: segA.x2, y: segA.y, how: "line" };
+      const above = items.filter((o) => o !== it && UNDERSCORES.test(o.str) && o.y > it.y && o.y - it.y < fontH * 3 &&
+        o.x < it.x + it.w + 20 && o.x + o.w > it.x - 20).sort((a, b) => a.y - b.y)[0];
+      if (above) return { x1: above.x, x2: above.x + above.w, y: above.y, how: "underscores" };
+    }
+    if (/:\s*$/.test(it.str)) return { x1: it.x + it.w + 6, x2: it.x + it.w + 6 + blankWidth, y: it.y, how: "blank" };
+    return null;
+  }
+
+  for (const it of items) {
+    if (it.str.trim().length > 60) continue; // part of a paragraph, not a label
+    const fontH = Math.max(it.h, 8);
+    const zoneH = Math.max(fontH * 3, 34);
+    const cleanLabel = it.str.trim().replace(/[_.]{4,}/g, "").trim();
+
+    if (SIGN_WORDS.test(it.str) && !EXCLUDE_WORDS.test(it.str)) {
+      const sp = spaceFor(it, true, 170);
+      let rect;
+      if (sp) rect = [sp.x1, sp.y - (sp.how === "line" ? 0 : fontH * 0.2), sp.x2, sp.y + zoneH];
+      else {
+        // Assume the signature goes on the line just above the label.
+        const w = Math.max(it.w, 150), cx = it.x + it.w / 2;
+        rect = [cx - w / 2, it.y + fontH * 1.1, cx + w / 2, it.y + fontH * 1.1 + zoneH];
+      }
+      zones.push({ rect, label: cleanLabel || "Signature", kind: "Text label" });
+    } else if (DATE_WORDS.test(it.str) && !DATE_EXCLUDE.test(it.str)) {
+      const sp = spaceFor(it, true, 110);
+      if (sp) dateZones.push({ rect: [sp.x1, sp.y, sp.x2, sp.y + fontH * 1.6], label: cleanLabel });
+    }
+  }
+  return { zones: dedupeZones(zones), dateZones, fields };
+}
+
+// Finds drawn horizontal lines (strokes and thin filled rectangles) in PDF user space.
+async function findHorizontalLines(page) {
+  const OPS = pdfjsLib.OPS;
+  const ops = await page.getOperatorList();
+  const out = [];
+  let ctm = [1, 0, 0, 1, 0, 0];
+  const stack = [];
+  const mul = (m, n) => [
+    m[0] * n[0] + m[2] * n[1], m[1] * n[0] + m[3] * n[1],
+    m[0] * n[2] + m[2] * n[3], m[1] * n[2] + m[3] * n[3],
+    m[0] * n[4] + m[2] * n[5] + m[4], m[1] * n[4] + m[3] * n[5] + m[5],
+  ];
+  const apply = (x, y) => [ctm[0] * x + ctm[2] * y + ctm[4], ctm[1] * x + ctm[3] * y + ctm[5]];
+  const addSeg = (a, b) => {
+    if (Math.abs(a[1] - b[1]) < 1.5 && Math.abs(a[0] - b[0]) >= 60) {
+      out.push({ x1: Math.min(a[0], b[0]), x2: Math.max(a[0], b[0]), y: (a[1] + b[1]) / 2 });
+    }
+  };
+  for (let i = 0; i < ops.fnArray.length; i++) {
+    const fn = ops.fnArray[i], args = ops.argsArray[i];
+    if (fn === OPS.save) stack.push(ctm);
+    else if (fn === OPS.restore) ctm = stack.pop() || [1, 0, 0, 1, 0, 0];
+    else if (fn === OPS.transform) ctm = mul(ctm, args);
+    else if (fn === OPS.constructPath) {
+      const [pathOps, coords] = args;
+      let j = 0, cur = null;
+      for (const op of pathOps) {
+        if (op === OPS.moveTo) {
+          cur = apply(coords[j], coords[j + 1]); j += 2;
+        } else if (op === OPS.lineTo) {
+          const p = apply(coords[j], coords[j + 1]); j += 2;
+          if (cur) addSeg(cur, p);
+          cur = p;
+        } else if (op === OPS.rectangle) {
+          const [x, y, w, h] = coords.slice(j, j + 4); j += 4;
+          const a = apply(x, y), b = apply(x + w, y + h);
+          if (Math.abs(b[1] - a[1]) < 3) addSeg([a[0], a[1]], [b[0], a[1]]);
+        } else if (op === OPS.curveTo) j += 6;
+        else if (op === OPS.curveTo2 || op === OPS.curveTo3) j += 4;
+      }
+    }
+  }
+  return out;
+}
+
+function normRect(r) { return [Math.min(r[0], r[2]), Math.min(r[1], r[3]), Math.max(r[0], r[2]), Math.max(r[1], r[3])]; }
+
+function dedupeZones(zones) {
+  const out = [];
+  const area = (r) => (r[2] - r[0]) * (r[3] - r[1]);
+  for (const z of zones) {
+    const overlap = out.find((o) => {
+      const ix = Math.max(0, Math.min(o.rect[2], z.rect[2]) - Math.max(o.rect[0], z.rect[0]));
+      const iy = Math.max(0, Math.min(o.rect[3], z.rect[3]) - Math.max(o.rect[1], z.rect[1]));
+      return ix * iy > 0.4 * Math.min(area(o.rect), area(z.rect));
+    });
+    if (!overlap) out.push(z);
+    else if (z.kind === "Form field" && overlap.kind !== "Form field") Object.assign(overlap, z);
+  }
+  return out;
+}
+
+function rectToViewport(pageNum, rect) {
+  const vp = state.pages[pageNum - 1].viewport;
+  const [a, b, c, d] = vp.convertToViewportRectangle(rect);
+  return { x: Math.min(a, c), y: Math.min(b, d), w: Math.abs(c - a), h: Math.abs(d - b) };
+}
+
+/* ================= Signature places ================= */
+function renderZones() {
+  for (const p of state.pages) p.overlay.querySelectorAll(".zone").forEach((el) => el.remove());
+  const list = $("zoneList"); list.innerHTML = "";
+  for (const z of state.zones) {
+    const p = state.pages[z.pageNum - 1];
+    const r = rectToViewport(z.pageNum, z.rect);
+    const el = document.createElement("div");
+    el.className = "zone" + (z.enabled ? "" : " off");
+    Object.assign(el.style, { left: r.x + "px", top: r.y + "px", width: r.w + "px", height: r.h + "px" });
+    el.innerHTML = `<span class="tag">Sign here</span>`;
+    el.addEventListener("click", (e) => { e.stopPropagation(); signZone(z); });
+    p.overlay.append(el);
+    z.el = el;
+
+    const li = document.createElement("li");
+    li.innerHTML = `<input type="checkbox" ${z.enabled ? "checked" : ""}><div style="cursor:pointer">${escapeHtml(z.label)}<small>Page ${z.pageNum}, ${z.kind}</small></div><select title="Which item to use here"></select>`;
+    li.querySelector("input").addEventListener("change", (e) => { z.enabled = e.target.checked; el.classList.toggle("off", !z.enabled); });
+    li.querySelector("div").addEventListener("click", () => el.scrollIntoView({ behavior: "smooth", block: "center" }));
+    const sel = li.querySelector("select");
+    sel.addEventListener("change", () => { z.assetId = sel.value; });
+    z.select = sel;
+    list.append(li);
+  }
+  fillZoneSelects();
+  const dates = state.dateZones.length ? ` ${state.dateZones.length} date place(s) found.` : "";
+  $("zoneSummary").textContent = state.zones.length
+    ? `${state.zones.length} signature place(s) found.${dates} For each place, choose which signature to use. Uncheck any place that should stay blank.`
+    : "No signature places were found automatically." + dates;
+  refreshZoneState();
+}
+
+function fillZoneSelects() {
+  for (const z of state.zones) {
+    if (!z.select) continue;
+    const opts = [`<option value="">Selected item</option>`].concat(
+      state.assets.map((a) => `<option value="${a.id}">${escapeHtml(a.name)}</option>`));
+    z.select.innerHTML = opts.join("");
+    if (!state.assets.some((a) => a.id === z.assetId)) z.assetId = "";
+    z.select.value = z.assetId;
+  }
+}
+
+function refreshZoneState() {
+  for (const z of state.zones) z.el?.classList.toggle("filled", state.placed.some((s) => s.zoneId === z.id));
+}
+
+/* ================= Form fields ================= */
+function renderFields() {
+  for (const f of state.fields) {
+    const p = state.pages[f.pageNum - 1];
+    const r = rectToViewport(f.pageNum, f.rect);
+    let el;
+    if (f.type === "text") {
+      el = document.createElement(f.multiline ? "textarea" : "input");
+      if (!f.multiline) el.type = "text";
+      el.value = f.value;
+      if (f.maxLen) el.maxLength = f.maxLen;
+      el.style.fontSize = Math.max(9, Math.min(r.h * 0.65, 16)) + "px";
+      if (f.isDate) el.placeholder = "Double-click for today";
+      el.addEventListener("dblclick", () => { if (f.isDate && !el.value) el.value = today(); });
+    } else if (f.type === "checkbox" || f.type === "radio") {
+      el = document.createElement("input");
+      el.type = f.type;
+      if (f.type === "radio") el.name = "radio_" + f.name;
+      el.checked = f.value;
+      const s = Math.min(r.w, r.h);
+      r.x += (r.w - s) / 2; r.y += (r.h - s) / 2; r.w = r.h = s;
+    } else {
+      el = document.createElement("select");
+      el.innerHTML = `<option value=""></option>` + f.options.map((o) =>
+        `<option value="${escapeHtml(o.exportValue)}">${escapeHtml(o.displayValue)}</option>`).join("");
+      el.value = f.value;
+      el.style.fontSize = Math.max(9, Math.min(r.h * 0.6, 15)) + "px";
+    }
+    el.className = "ff"; el.title = f.name;
+    Object.assign(el.style, { left: r.x + "px", top: r.y + "px", width: r.w + "px", height: r.h + "px" });
+    el.addEventListener("click", (e) => e.stopPropagation());
+    el.addEventListener("input", updateButtons);
+    el.addEventListener("change", updateButtons);
+    f.el = el;
+    f.initial = f.value;
+    p.overlay.append(el);
+  }
+  $("formSummary").textContent = state.fields.length
+    ? `${state.fields.length} form field(s) found. Type directly into the blue boxes on the page.`
+    : "This PDF has no fillable form fields. Drag Text onto the page to fill in printed lines.";
+}
+
+function fieldValue(f) {
+  if (f.type === "checkbox" || f.type === "radio") return f.el.checked;
+  return f.el.value;
+}
+const fieldsChanged = () => state.fields.filter((f) => fieldValue(f) !== f.initial);
+
+/* ================= Image processing ================= */
+// Removes paper background from a photo or scan. A blurred copy of the image
+// estimates the local paper brightness, so shadows and uneven light are handled.
+function removeBackground(imgData, strength) {
+  const { data, width: W, height: H } = imgData;
+  const n = W * H;
+  let transparent = 0;
+  for (let i = 3; i < data.length; i += 4) if (data[i] < 250) transparent++;
+  if (transparent > n * 0.05) return; // already transparent
+
+  const lum = new Float32Array(n);
+  for (let i = 0; i < n; i++) lum[i] = 0.299 * data[i * 4] + 0.587 * data[i * 4 + 1] + 0.114 * data[i * 4 + 2];
+  // Colored ink (for example a red stamp) is also separated by its saturation.
+  const sat = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const r = data[i * 4], g = data[i * 4 + 1], b = data[i * 4 + 2];
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+    sat[i] = mx ? (mx - mn) / mx : 0;
+  }
+  const radius = Math.max(8, Math.round(Math.max(W, H) / 25));
+  let bg = boxBlur(lum, W, H, radius);
+  const lifted = new Float32Array(n);
+  for (let i = 0; i < n; i++) lifted[i] = Math.max(lum[i], bg[i]);
+  bg = boxBlur(lifted, W, H, radius);
+  const satBg = boxBlur(sat, W, H, radius);
+
+  const lo = 0.20 - strength * 0.14, hi = lo + 0.22;
+  for (let i = 0; i < n; i++) {
+    const dLum = (bg[i] - lum[i]) / Math.max(bg[i], 1);
+    const dSat = (sat[i] - satBg[i]) * 0.8;
+    const d = Math.max(dLum, dSat);
+    let a = (d - lo) / (hi - lo);
+    if (a <= 0) a = 0;
+    else if (a >= 1) a = 1;
+    else a = a * a * (3 - 2 * a);
+    const p = i * 4;
+    if (a > 0) { data[p] *= 0.8; data[p + 1] *= 0.8; data[p + 2] *= 0.8; }
+    data[p + 3] = Math.round(a * 255);
+  }
+}
+
+function boxBlur(src, W, H, r) {
+  const tmp = new Float32Array(W * H), out = new Float32Array(W * H);
+  for (let y = 0; y < H; y++) {
+    let sum = 0;
+    const row = y * W;
+    for (let x = -r; x <= r; x++) sum += src[row + Math.min(W - 1, Math.max(0, x))];
+    for (let x = 0; x < W; x++) {
+      tmp[row + x] = sum / (2 * r + 1);
+      sum += src[row + Math.min(W - 1, x + r + 1)] - src[row + Math.max(0, x - r)];
+    }
+  }
+  for (let x = 0; x < W; x++) {
+    let sum = 0;
+    for (let y = -r; y <= r; y++) sum += tmp[Math.min(H - 1, Math.max(0, y)) * W + x];
+    for (let y = 0; y < H; y++) {
+      out[y * W + x] = sum / (2 * r + 1);
+      sum += tmp[Math.min(H - 1, y + r + 1) * W + x] - tmp[Math.max(0, y - r) * W + x];
+    }
+  }
+  return out;
+}
+
+function cropToInk(canvas, pad = 4) {
+  const { data, width: W, height: H } = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height);
+  let x1 = W, y1 = H, x2 = -1, y2 = -1;
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      if (data[(y * W + x) * 4 + 3] <= 30) continue;
+      if (x < x1) x1 = x;
+      if (x > x2) x2 = x;
+      if (y < y1) y1 = y;
+      if (y > y2) y2 = y;
+    }
+  }
+  if (x2 < 0) return null;
+  x1 = Math.max(0, x1 - pad); y1 = Math.max(0, y1 - pad); x2 = Math.min(W - 1, x2 + pad); y2 = Math.min(H - 1, y2 + pad);
+  const out = mkCanvas(x2 - x1 + 1, y2 - y1 + 1);
+  out.getContext("2d").drawImage(canvas, x1, y1, out.width, out.height, 0, 0, out.width, out.height);
+  return out;
+}
+
+function recolor(canvas, color) {
+  if (!color || color === "original") return canvas;
+  const out = mkCanvas(canvas.width, canvas.height), ctx = out.getContext("2d");
+  ctx.drawImage(canvas, 0, 0);
+  ctx.globalCompositeOperation = "source-in";
+  ctx.fillStyle = color; ctx.fillRect(0, 0, out.width, out.height);
+  return out;
+}
+
+function rotateCanvas(canvas, deg) {
+  if (!deg) return canvas;
+  const a = deg * Math.PI / 180, c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a));
+  const out = mkCanvas(canvas.width * c + canvas.height * s, canvas.width * s + canvas.height * c);
+  const ctx = out.getContext("2d");
+  ctx.translate(out.width / 2, out.height / 2); ctx.rotate(a);
+  ctx.drawImage(canvas, -canvas.width / 2, -canvas.height / 2);
+  return out;
+}
+
+// Smooth random noise in the range 0..1, used for the ink texture.
+function valueNoise(W, H, cell) {
+  const sw = Math.ceil(W / cell) + 2, sh = Math.ceil(H / cell) + 2;
+  const small = mkCanvas(sw, sh), sctx = small.getContext("2d");
+  const id = sctx.createImageData(sw, sh);
+  for (let i = 0; i < sw * sh; i++) { const v = Math.random() * 255; id.data.set([v, v, v, 255], i * 4); }
+  sctx.putImageData(id, 0, 0);
+  const big = mkCanvas(W, H), bctx = big.getContext("2d");
+  bctx.imageSmoothingEnabled = true; bctx.imageSmoothingQuality = "high";
+  bctx.drawImage(small, 0, 0, sw * cell, sh * cell);
+  const d = bctx.getImageData(0, 0, W, H).data, out = new Float32Array(W * H);
+  for (let i = 0; i < W * H; i++) out[i] = d[i * 4] / 255;
+  return out;
+}
+
+// Makes a generated stamp look hand stamped: uneven ink, small gaps and speckles.
+function inkTexture(canvas, wear, opacity = 0.92) {
+  const W = canvas.width, H = canvas.height, ctx = canvas.getContext("2d");
+  const img = ctx.getImageData(0, 0, W, H), d = img.data;
+  const coarse = valueNoise(W, H, 60), mid = valueNoise(W, H, 14), fine = valueNoise(W, H, 3);
+  const thr = wear * 0.55;
+  for (let i = 0; i < W * H; i++) {
+    const a = d[i * 4 + 3];
+    if (!a) continue;
+    const n = 0.55 * coarse[i] + 0.45 * mid[i];
+    let f = (n - thr + 0.15) / 0.14;
+    f = Math.max(0, Math.min(1, f));
+    if (fine[i] < wear * 0.3) f *= 0.25;
+    f *= 0.82 + 0.18 * n; // uneven ink density
+    d[i * 4 + 3] = a * f * opacity;
+  }
+  ctx.putImageData(img, 0, 0);
+  const soft = mkCanvas(W, H), sctx = soft.getContext("2d");
+  sctx.filter = "blur(0.7px)"; sctx.drawImage(canvas, 0, 0);
+  return soft;
+}
+
+/* ================= Stamp and seal drawing ================= */
+const STAMP_COLORS = { Red: "#b5121b", Blue: "#1d3f9a", Purple: "#5b2a86", Green: "#1f6b3a", Black: "#222222" };
+const SEAL_COLORS = {
+  Red: ["#ee5a62", "#b3141f", "#5e070c", "#ffe9ea"],
+  Gold: ["#fbe7a6", "#c9962f", "#76510c", "#5a3c06"],
+  Blue: ["#6e95e6", "#1d3f9a", "#0b1b48", "#e6eeff"],
+  Green: ["#6cc58a", "#1f6b3a", "#0b3519", "#e8f7ec"],
+};
+
+function arcText(ctx, text, cx, cy, r, font, top, maxAngle, spacing = 4) {
+  const chars = [...text];
+  if (!chars.length) return;
+  let size = parseInt(font.match(/(\d+)px/)[1], 10), total = 0;
+  for (;;) {
+    ctx.font = font.replace(/\d+px/, size + "px");
+    total = chars.reduce((s, ch) => s + ctx.measureText(ch).width + spacing, 0) - spacing;
+    if (total / r <= maxAngle || size <= 14) break;
+    size -= 2;
+  }
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  let cum = 0;
+  for (const ch of chars) {
+    const w = ctx.measureText(ch).width, mid = cum + w / 2;
+    const a = top ? -Math.PI / 2 - total / (2 * r) + mid / r : Math.PI / 2 + total / (2 * r) - mid / r;
+    ctx.save();
+    ctx.translate(cx + r * Math.cos(a), cy + r * Math.sin(a));
+    ctx.rotate(top ? a + Math.PI / 2 : a - Math.PI / 2);
+    ctx.fillText(ch, 0, 0);
+    ctx.restore();
+    cum += w + spacing;
+  }
+}
+
+function starPath(ctx, x, y, R, r, n = 5, rot = -Math.PI / 2) {
+  ctx.beginPath();
+  for (let i = 0; i < n * 2; i++) {
+    const rad = i % 2 ? r : R, a = rot + (i * Math.PI) / n;
+    ctx[i ? "lineTo" : "moveTo"](x + rad * Math.cos(a), y + rad * Math.sin(a));
+  }
+  ctx.closePath();
+}
+
+function fitFont(ctx, text, font, maxWidth) {
+  let size = parseInt(font.match(/(\d+)px/)[1], 10);
+  do { ctx.font = font.replace(/\d+px/, size + "px"); size -= 2; } while (ctx.measureText(text).width > maxWidth && size > 12);
+}
+
+function drawRubberStamp(o) {
+  const lines = [{ t: o.main.toUpperCase() || "APPROVED", f: `900 120px "Arial Black", Arial, sans-serif`, h: 120 }];
+  if (o.sub) lines.push({ t: o.sub.toUpperCase(), f: `700 52px Arial, sans-serif`, h: 56 });
+  if (o.withDate) lines.push({ t: today().toUpperCase(), f: `700 52px "Courier New", monospace`, h: 56 });
+  const m = mkCanvas(10, 10).getContext("2d");
+  const maxW = Math.max(...lines.map((l) => { m.font = l.f; return m.measureText(l.t).width; }));
+  const pad = 56, gap = 16;
+  const W = maxW + pad * 2, H = pad * 2 + lines.reduce((s, l) => s + l.h, 0) + gap * (lines.length - 1);
+  const c = mkCanvas(W, H), ctx = c.getContext("2d");
+  ctx.strokeStyle = ctx.fillStyle = o.color;
+  ctx.lineWidth = 14; ctx.beginPath(); ctx.roundRect(8, 8, W - 16, H - 16, 22); ctx.stroke();
+  ctx.lineWidth = 4; ctx.beginPath(); ctx.roundRect(28, 28, W - 56, H - 56, 12); ctx.stroke();
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  let y = pad;
+  for (const l of lines) { ctx.font = l.f; ctx.fillText(l.t, W / 2, y + l.h / 2 + 4); y += l.h + gap; }
+  return c;
+}
+
+function drawOfficeSeal(o) {
+  const S = 720, cx = S / 2, cy = S / 2, c = mkCanvas(S, S), ctx = c.getContext("2d");
+  ctx.strokeStyle = ctx.fillStyle = o.color;
+  ctx.lineWidth = 16; ctx.beginPath(); ctx.arc(cx, cy, 340, 0, Math.PI * 2); ctx.stroke();
+  ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(cx, cy, 318, 0, Math.PI * 2); ctx.stroke();
+  ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(cx, cy, 218, 0, Math.PI * 2); ctx.stroke();
+  const bottom = o.bottom.trim();
+  arcText(ctx, o.top.toUpperCase(), cx, cy, 268, `700 58px Arial, sans-serif`, true, bottom ? 2.75 : 4.9, 6);
+  if (bottom) arcText(ctx, bottom.toUpperCase(), cx, cy, 268, `700 50px Arial, sans-serif`, false, 1.9, 5);
+  if (bottom) {
+    starPath(ctx, cx - 268, cy, 22, 9); ctx.fill();
+    starPath(ctx, cx + 268, cy, 22, 9); ctx.fill();
+  }
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  const c1 = o.c1.toUpperCase(), c2 = o.c2.toUpperCase();
+  if (!c1 && !c2) { starPath(ctx, cx, cy, 110, 44); ctx.fill(); }
+  else {
+    starPath(ctx, cx, cy - (c2 ? 112 : 92), 30, 12); ctx.fill();
+    fitFont(ctx, c1, `800 84px Arial, sans-serif`, 330);
+    ctx.fillText(c1, cx, c2 ? cy - 20 : cy + 6);
+    if (c2) {
+      ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(cx - 150, cy + 30); ctx.lineTo(cx + 150, cy + 30); ctx.stroke();
+      fitFont(ctx, c2, `700 50px Arial, sans-serif`, 320);
+      ctx.fillText(c2, cx, cy + 78);
+    }
+  }
+  return c;
+}
+
+function drawCertificateSeal(o) {
+  const [light, mid, dark, textCol] = SEAL_COLORS[o.color] || SEAL_COLORS.Red;
+  const S = 720, cx = S / 2, cy = 370, H = o.ribbon ? 1000 : 740;
+  const c = mkCanvas(S, H), ctx = c.getContext("2d");
+
+  if (o.ribbon) {
+    for (const side of [-1, 1]) {
+      ctx.save();
+      ctx.translate(cx, cy); ctx.rotate(side * 0.32);
+      const g = ctx.createLinearGradient(-60, 0, 60, 0);
+      g.addColorStop(0, dark); g.addColorStop(0.5, mid); g.addColorStop(1, dark);
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(-62, 0); ctx.lineTo(62, 0); ctx.lineTo(62, 600); ctx.lineTo(0, 540); ctx.lineTo(-62, 600);
+      ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  // Serrated foil edge.
+  ctx.save();
+  ctx.shadowColor = "rgba(0,0,0,0.35)"; ctx.shadowBlur = 18; ctx.shadowOffsetY = 6;
+  ctx.beginPath();
+  const N = 72;
+  for (let i = 0; i <= N * 2; i++) {
+    const r = i % 2 ? 322 : 346, a = (i * Math.PI) / N;
+    ctx[i ? "lineTo" : "moveTo"](cx + r * Math.cos(a), cy + r * Math.sin(a));
+  }
+  ctx.closePath();
+  const g = ctx.createRadialGradient(cx - 90, cy - 110, 20, cx, cy, 350);
+  g.addColorStop(0, light); g.addColorStop(0.55, mid); g.addColorStop(1, dark);
+  ctx.fillStyle = g; ctx.fill();
+  ctx.restore();
+
+  // Embossed rings.
+  const ring = (r, w, col) => { ctx.lineWidth = w; ctx.strokeStyle = col; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke(); };
+  ring(302, 6, "rgba(0,0,0,0.25)"); ring(300, 3, "rgba(255,255,255,0.45)");
+  ring(212, 6, "rgba(0,0,0,0.25)"); ring(210, 3, "rgba(255,255,255,0.45)");
+  ctx.setLineDash([3, 9]); ring(196, 3, "rgba(255,255,255,0.35)"); ctx.setLineDash([]);
+
+  const engraved = (fn) => {
+    ctx.fillStyle = "rgba(0,0,0,0.35)"; ctx.save(); ctx.translate(2, 3); fn(); ctx.restore();
+    ctx.fillStyle = textCol; fn();
+  };
+  const bottom = o.bottom.trim();
+  engraved(() => arcText(ctx, o.top.toUpperCase(), cx, cy, 256, `700 50px Georgia, "Times New Roman", serif`, true, bottom ? 2.75 : 4.8, 5));
+  if (bottom) engraved(() => arcText(ctx, bottom.toUpperCase(), cx, cy, 256, `700 44px Georgia, "Times New Roman", serif`, false, 1.9, 5));
+  if (bottom) {
+    engraved(() => { starPath(ctx, cx - 256, cy, 16, 7); ctx.fill(); });
+    engraved(() => { starPath(ctx, cx + 256, cy, 16, 7); ctx.fill(); });
+  }
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  const c1 = o.c1.toUpperCase(), c2 = o.c2.toUpperCase();
+  engraved(() => { starPath(ctx, cx, cy - (c1 ? 100 : 0), c1 ? 34 : 110, c1 ? 14 : 44); ctx.fill(); });
+  if (c1) engraved(() => { fitFont(ctx, c1, `700 64px Georgia, "Times New Roman", serif`, 330); ctx.fillText(c1, cx, cy + (c2 ? -8 : 10)); });
+  if (c2) engraved(() => { fitFont(ctx, c2, `700 46px Georgia, "Times New Roman", serif`, 280); ctx.fillText(c2, cx, cy + 70); });
+
+  // Light reflection on the foil.
+  ctx.save();
+  ctx.globalCompositeOperation = "source-atop";
+  const hl = ctx.createRadialGradient(cx - 140, cy - 170, 10, cx - 140, cy - 170, 330);
+  hl.addColorStop(0, "rgba(255,255,255,0.40)"); hl.addColorStop(1, "rgba(255,255,255,0)");
+  ctx.fillStyle = hl; ctx.fillRect(0, 0, S, H);
+  ctx.restore();
+  return c;
+}
+
+/* ================= Creator dialog ================= */
+const creator = { tab: "upload", canvas: null, uploadImg: null };
+const dlg = $("creator");
+
+document.querySelectorAll("[data-new]").forEach((b) => b.addEventListener("click", () => openCreator(b.dataset.new)));
+$("cClose").addEventListener("click", () => dlg.close());
+$("cTabs").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => setTab(b.dataset.tab)));
+
+function openCreator(kind) {
+  $("cKind").value = kind;
+  const counts = state.assets.filter((a) => a.kind === kind).length + 1;
+  $("cName").value = { signature: "Signature", initials: "Initials", stamp: "Stamp" }[kind] + " " + counts;
+  $("cTitle").textContent = { signature: "New signature", initials: "New initials", stamp: "New stamp or seal" }[kind];
+  dlg.showModal();
+  setTab(kind === "stamp" ? "round" : kind === "initials" ? "type" : "upload");
+}
+
+function setTab(tab) {
+  creator.tab = tab;
+  $("cTabs").querySelectorAll("button").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
+  document.querySelectorAll(".pane").forEach((p) => p.classList.toggle("show", p.dataset.pane.split(" ").includes(tab)));
+  const isStamp = ["rubber", "round", "cert"].includes(tab);
+  if (isStamp) $("cKind").value = "stamp";
+  $("sealNote").hidden = !isStamp;
+  if (isStamp) {
+    const colors = tab === "cert" ? Object.keys(SEAL_COLORS) : Object.keys(STAMP_COLORS);
+    const keep = $("stColor").value;
+    $("stColor").innerHTML = colors.map((c) => `<option>${c}</option>`).join("");
+    if (colors.includes(keep)) $("stColor").value = keep;
+    $("wearLabel").hidden = tab === "cert";
+  }
+  if (tab === "draw") sizePad();
+  if (tab === "type" && !$("tText").value) $("tText").focus();
+  updatePreview();
+}
+
+dlg.querySelectorAll("input, select").forEach((el) => {
+  if (el.id === "imgInput" || el.id === "cName" || el.id === "cKind") return;
+  el.addEventListener("input", () => updatePreview());
+});
+wireDrop($("imgDrop"), $("imgInput"), async (file) => {
+  const img = new Image(); img.src = URL.createObjectURL(file); await img.decode();
+  creator.uploadImg = img; $("imgDropText").textContent = file.name; updatePreview();
+});
+
+let previewSeq = 0;
+async function updatePreview() {
+  const seq = ++previewSeq;
+  let canvas = null;
+  try { canvas = await buildCreatorCanvas(); } catch (err) { console.error(err); }
+  if (seq !== previewSeq) return;
+  creator.canvas = canvas;
+  $("cPreview").innerHTML = canvas ? `<img src="${canvas.toDataURL("image/png")}" alt="Preview">` : `<span class="muted">Preview</span>`;
+  $("cSave").disabled = !canvas;
+}
+
+async function buildCreatorCanvas() {
+  const t = creator.tab;
+  if (t === "upload") {
+    const img = creator.uploadImg;
+    if (!img) return null;
+    const scale = Math.min(1, 1400 / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = mkCanvas(img.naturalWidth * scale, img.naturalHeight * scale), ctx = c.getContext("2d", { willReadFrequently: true });
+    ctx.drawImage(img, 0, 0, c.width, c.height);
+    const data = ctx.getImageData(0, 0, c.width, c.height);
+    removeBackground(data, Number($("strength").value) / 100);
+    ctx.putImageData(data, 0, 0);
+    const cropped = cropToInk(c);
+    return cropped && recolor(cropped, $("upInk").value);
+  }
+  if (t === "draw") return padHasInk ? cropToInk(pad, 6) : null;
+  if (t === "type") {
+    const text = $("tText").value.trim();
+    if (!text) return null;
+    const font = $("tFont").value;
+    const weight = font === "Dancing Script" ? "600 " : "";
+    await document.fonts.load(`${weight}140px "${font}"`);
+    const m = mkCanvas(10, 10).getContext("2d");
+    m.font = `${weight}140px "${font}"`;
+    const w = m.measureText(text).width;
+    const c = mkCanvas(w + 160, 320), ctx = c.getContext("2d");
+    ctx.font = m.font; ctx.fillStyle = $("tInk").value; ctx.textBaseline = "middle";
+    ctx.fillText(text, 80, 160);
+    return cropToInk(c, 6);
+  }
+  const color = $("stColor").value, wear = Number($("stWear").value) / 100, tilt = Number($("stTilt").value);
+  let c;
+  if (t === "rubber") {
+    c = inkTexture(drawRubberStamp({ main: $("rMain").value.trim(), sub: $("rSub").value.trim(), withDate: $("rDate").checked, color: STAMP_COLORS[color] || STAMP_COLORS.Red }), wear);
+  } else if (t === "round") {
+    c = inkTexture(drawOfficeSeal({ top: $("oTop").value.trim() || "ORGANIZATION NAME", bottom: $("oBottom").value, c1: $("oC1").value.trim(), c2: $("oC2").value.trim(), color: STAMP_COLORS[color] || STAMP_COLORS.Red }), wear);
+  } else {
+    c = drawCertificateSeal({ top: $("sTop").value.trim() || "INSTITUTION NAME", bottom: $("sBottom").value, c1: $("sC1").value.trim(), c2: $("sC2").value.trim(), ribbon: $("sRibbon").checked, color });
+  }
+  return cropToInk(rotateCanvas(c, tilt), 6);
+}
+
+$("cSave").addEventListener("click", () => {
+  if (!creator.canvas) return;
+  const a = {
+    id: "a" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+    kind: $("cKind").value, name: $("cName").value.trim() || "Item",
+    dataUrl: creator.canvas.toDataURL("image/png"), w: creator.canvas.width, h: creator.canvas.height,
+  };
+  state.assets.push(a); state.activeAssetId = a.id;
+  saveLibrary(); renderLibrary(); fillZoneSelects(); updateButtons();
+  dlg.close();
+  setStatus(`"${a.name}" added. Drag it onto the page, or click a blue box.`);
+});
+
+/* Drawing pad */
+const pad = $("drawPad");
+let padHasInk = false, drawing = false;
+function sizePad() {
+  const r = pad.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  pad.width = r.width * dpr; pad.height = r.height * dpr;
+  pad.getContext("2d").scale(dpr, dpr);
+  padHasInk = false;
+}
+pad.addEventListener("pointerdown", (e) => {
+  drawing = true; pad.setPointerCapture(e.pointerId);
+  const ctx = pad.getContext("2d");
+  ctx.lineWidth = Number($("drawWidth").value); ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.strokeStyle = $("drawInk").value;
+  ctx.beginPath(); ctx.moveTo(e.offsetX, e.offsetY);
+});
+pad.addEventListener("pointermove", (e) => {
+  if (!drawing) return;
+  const ctx = pad.getContext("2d"); ctx.lineTo(e.offsetX, e.offsetY); ctx.stroke(); padHasInk = true;
+});
+pad.addEventListener("pointerup", () => { drawing = false; updatePreview(); });
+$("clearPad").addEventListener("click", () => { sizePad(); updatePreview(); });
+
+/* ================= Library ================= */
+function saveLibrary() {
+  try { localStorage.setItem("pdfSignerLibrary", JSON.stringify(state.assets)); }
+  catch { setStatus("The library is too large to save in this browser. It will be available until the page is closed.", true); }
+}
+function loadLibrary() {
+  try { state.assets = JSON.parse(localStorage.getItem("pdfSignerLibrary") || "[]"); } catch { state.assets = []; }
+  state.activeAssetId = state.assets[0]?.id || null;
+  renderLibrary();
+}
+const KIND_LABEL = { signature: "Signature", initials: "Initials", stamp: "Stamp" };
+
+function renderLibrary() {
+  const lib = $("library"); lib.innerHTML = "";
+  for (const a of state.assets) {
+    const card = document.createElement("div");
+    card.className = "card" + (a.id === state.activeAssetId ? " active" : "");
+    card.draggable = true;
+    card.innerHTML = `<div class="thumb checker"><img src="${a.dataUrl}" alt=""></div>
+      <div class="meta"><b title="${escapeHtml(a.name)}">${escapeHtml(a.name)}</b><span class="muted">${KIND_LABEL[a.kind]}</span></div>
+      <button class="del" title="Delete">&times;</button>`;
+    card.addEventListener("click", () => { state.activeAssetId = a.id; renderLibrary(); });
+    card.addEventListener("dragstart", (e) => {
+      e.dataTransfer.setData("text/x-asset", a.id); e.dataTransfer.effectAllowed = "copy";
+    });
+    card.querySelector(".del").addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (!confirm(`Delete "${a.name}" from the library?`)) return;
+      state.assets = state.assets.filter((o) => o !== a);
+      if (state.activeAssetId === a.id) state.activeAssetId = state.assets[0]?.id || null;
+      saveLibrary(); renderLibrary(); fillZoneSelects(); updateButtons();
+    });
+    lib.append(card);
+  }
+  $("libHint").textContent = state.assets.length
+    ? "Saved in this browser for next time. Click an item to select it, or drag it onto the page."
+    : "Nothing here yet. Add a signature to begin.";
+}
+const assetById = (id) => state.assets.find((a) => a.id === id);
+const activeAsset = () => assetById(state.activeAssetId);
+
+/* ================= Placing items ================= */
+function defaultSize(asset, vp) {
+  const ratio = asset.w / asset.h;
+  const wPt = asset.kind === "signature" ? 150 : asset.kind === "initials" ? 55 : ratio > 1.6 ? 170 : 115;
+  const w = wPt * vp.scale;
+  return { w, h: w / ratio };
+}
+
+function fitToZone(zone, asset) {
+  const r = rectToViewport(zone.pageNum, zone.rect);
+  const ratio = asset.w / asset.h;
+  if (asset.kind === "stamp") {
+    const { w, h } = defaultSize(asset, state.pages[zone.pageNum - 1].viewport);
+    return { x: r.x + (r.w - w) / 2, y: r.y + (r.h - h) / 2, w, h };
+  }
+  let w = r.w * 0.95;
+  if (asset.kind === "initials") w = Math.min(w, r.h * 0.95 * ratio, 70 * state.pages[zone.pageNum - 1].viewport.scale);
+  let h = w / ratio;
+  if (h > r.h * 0.95) { h = r.h * 0.95; w = h * ratio; }
+  return { x: r.x + (r.w - w) / 2, y: r.y + r.h - h - r.h * 0.05, w, h };
+}
+
+function signZone(zone, asset = assetById(zone.assetId) || activeAsset()) {
+  if (!asset) { setStatus("Add a signature in step 2 first.", true); return false; }
+  if (state.placed.some((s) => s.zoneId === zone.id)) return false;
+  const f = fitToZone(zone, asset);
+  const s = addImage(zone.pageNum, asset, f.x, f.y, f.w, f.h, zone.id);
+  if ($("autoDate").checked && asset.kind !== "stamp") addDateFor(s, zone);
+  return true;
+}
+
+// Writes today's date in the date place that belongs to a signature, or under it.
+function addDateFor(sig, zone) {
+  const vp = state.pages[sig.pageNum - 1].viewport;
+  const fontPx = 11 * vp.scale;
+  const used = new Set(state.placed.filter((p) => p.dateZoneId).map((p) => p.dateZoneId));
+  let best = null, bestD = Infinity;
+  if (zone) {
+    for (const d of state.dateZones) {
+      if (d.pageNum !== zone.pageNum || used.has(d.id)) continue;
+      const dy = Math.abs(d.rect[1] - zone.rect[1]);
+      const dx = d.rect[0] - zone.rect[2];
+      let dist = Infinity;
+      if (dy < 14 && dx > -10 && dx < 400) dist = dx + dy;                       // same line, to the right
+      else if (d.rect[1] < zone.rect[1] && zone.rect[1] - d.rect[1] < 70 &&
+               d.rect[0] < zone.rect[2] && d.rect[2] > zone.rect[0]) dist = 200 + (zone.rect[1] - d.rect[1]); // just below
+      if (dist < bestD) { best = d; bestD = dist; }
+    }
+  }
+  let x, top, dateZoneId = null, size = fontPx;
+  if (best) {
+    size = fontPxToFit(today(), best.rect[2] - best.rect[0] - 6, vp.scale);
+    const [vx, vy] = vp.convertToViewportPoint(best.rect[0] + 3, best.rect[1] + 2.5);
+    x = vx; top = vy - size * 0.945; dateZoneId = best.id;
+  } else {
+    x = sig.x; top = sig.y + sig.h + 2;
+  }
+  return addText(sig.pageNum, x, top, today(), size, { parentId: sig.id, dateZoneId });
+}
+
+// Font size in screen pixels: 11 pt, reduced down to 7 pt if the text would not fit the space.
+function fontPxToFit(text, widthPt, scale) {
+  const pt = Math.max(7, Math.min(11, widthPt / (measure(text) / 100)));
+  return pt * scale;
+}
+
+function onOverlayClick(e, info) {
+  if (!$("manualMode").checked || e.target !== info.overlay) return;
+  const asset = activeAsset();
+  if (!asset) return setStatus("Add a signature in step 2 first.", true);
+  const b = info.overlay.getBoundingClientRect();
+  const { w, h } = defaultSize(asset, info.viewport);
+  addImage(info.pageNum, asset, e.clientX - b.left - w / 2, e.clientY - b.top - h / 2, w, h, null);
+}
+
+function zoneAt(pageNum, px, py, list = state.zones, except = null) {
+  let best = null, bestDist = 25;
+  for (const z of list) {
+    if (z.pageNum !== pageNum || z.enabled === false) continue;
+    if (state.placed.some((s) => s !== except && (s.zoneId === z.id || s.dateZoneId === z.id))) continue;
+    const r = rectToViewport(z.pageNum, z.rect);
+    const d = Math.hypot(Math.max(r.x - px, 0, px - (r.x + r.w)), Math.max(r.y - py, 0, py - (r.y + r.h)));
+    if (d <= bestDist) { best = z; bestDist = d; }
+  }
+  return best;
+}
+function highlightTarget(zone) { for (const z of state.zones) z.el?.classList.toggle("target", z === zone); }
+
+function wireDropTarget(info) {
+  const { wrap, overlay } = info;
+  const point = (e) => { const b = overlay.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
+  const ours = (e) => e.dataTransfer.types.includes("text/x-asset") || e.dataTransfer.types.includes("text/x-tool");
+  wrap.addEventListener("dragover", (e) => {
+    if (!ours(e)) return;
+    e.preventDefault(); e.dataTransfer.dropEffect = "copy";
+    wrap.classList.add("droppable");
+    highlightTarget(e.dataTransfer.types.includes("text/x-asset") ? zoneAt(info.pageNum, ...point(e)) : null);
+  });
+  wrap.addEventListener("dragleave", (e) => {
+    if (!wrap.contains(e.relatedTarget)) { wrap.classList.remove("droppable"); highlightTarget(null); }
+  });
+  wrap.addEventListener("drop", (e) => {
+    if (!ours(e)) return;
+    e.preventDefault(); wrap.classList.remove("droppable"); highlightTarget(null);
+    const [px, py] = point(e);
+    const tool = e.dataTransfer.getData("text/x-tool");
+    if (tool) return dropTool(tool, info, px, py);
+    const asset = assetById(e.dataTransfer.getData("text/x-asset"));
+    if (!asset) return;
+    state.activeAssetId = asset.id; renderLibrary();
+    const zone = zoneAt(info.pageNum, px, py);
+    if (zone && signZone(zone, asset)) return;
+    const { w, h } = defaultSize(asset, info.viewport);
+    addImage(info.pageNum, asset, px - w / 2, py - h / 2, w, h, null);
+    setStatus("Placed. Drag to adjust, or use the corner handle to resize.");
+  });
+}
+
+function dropTool(tool, info, px, py) {
+  const fontPx = 11 * info.viewport.scale;
+  if (tool === "date") {
+    const dz = zoneAt(info.pageNum, px, py, state.dateZones);
+    if (dz) {
+      const size = fontPxToFit(today(), dz.rect[2] - dz.rect[0] - 6, info.viewport.scale);
+      const [vx, vy] = info.viewport.convertToViewportPoint(dz.rect[0] + 3, dz.rect[1] + 2.5);
+      return addText(info.pageNum, vx, vy - size * 0.945, today(), size, { dateZoneId: dz.id });
+    }
+    return addText(info.pageNum, px, py - fontPx * 0.6, today(), fontPx);
+  }
+  if (tool === "check") return addText(info.pageNum, px - fontPx * 0.35, py - fontPx * 0.6, "X", fontPx * 1.1);
+  const t = addText(info.pageNum, px, py - fontPx * 0.6, "", fontPx);
+  startEditing(t);
+}
+document.querySelectorAll("[data-tool]").forEach((chip) => chip.addEventListener("dragstart", (e) => {
+  e.dataTransfer.setData("text/x-tool", chip.dataset.tool); e.dataTransfer.effectAllowed = "copy";
+}));
+
+function addImage(pageNum, asset, x, y, w, h, zoneId) {
+  const p = state.pages[pageNum - 1];
+  const el = document.createElement("div");
+  el.className = "placed";
+  el.innerHTML = `<img src="${asset.dataUrl}" alt=""><div class="h" title="Resize"></div><div class="x" title="Remove">&times;</div>`;
+  p.overlay.append(el);
+  const s = { id: nextId++, type: "image", pageNum, assetId: asset.id, x, y, w, h, el, zoneId };
+  state.placed.push(s);
+  layout(s); makeInteractive(s, p);
+  refreshZoneState(); updateButtons();
+  return s;
+}
+
+function addText(pageNum, x, y, text, fontPx, extra = {}) {
+  const p = state.pages[pageNum - 1];
+  const el = document.createElement("div");
+  el.className = "placed text";
+  el.innerHTML = `<span class="t"></span><div class="h" title="Resize"></div><div class="x" title="Remove">&times;</div>`;
+  el.querySelector(".t").textContent = text;
+  p.overlay.append(el);
+  const s = { id: nextId++, type: "text", pageNum, x, y, text, fontPx, color: $("textColor").value, el, zoneId: null, ...extra };
+  state.placed.push(s);
+  layout(s); makeInteractive(s, p);
+  el.addEventListener("dblclick", (e) => { e.stopPropagation(); startEditing(s); });
+  updateButtons();
+  return s;
+}
+
+function startEditing(s) {
+  const span = s.el.querySelector(".t");
+  s.el.classList.add("editing");
+  span.contentEditable = "true"; span.focus();
+  const range = document.createRange(); range.selectNodeContents(span);
+  const sel = getSelection(); sel.removeAllRanges(); sel.addRange(range);
+  const finish = () => {
+    span.contentEditable = "false"; s.el.classList.remove("editing");
+    s.text = span.innerText.replace(/\n$/, "");
+    if (!s.text.trim()) removePlacement(s);
+    span.removeEventListener("blur", finish);
+  };
+  span.addEventListener("blur", finish);
+  span.addEventListener("keydown", (e) => { if (e.key === "Escape") span.blur(); e.stopPropagation(); });
+}
+
+function layout(s) {
+  Object.assign(s.el.style, { left: s.x + "px", top: s.y + "px" });
+  if (s.type === "image") Object.assign(s.el.style, { width: s.w + "px", height: s.h + "px" });
+  else Object.assign(s.el.style, { fontSize: s.fontPx + "px", color: s.color });
+}
+
+function makeInteractive(s, p) {
+  const el = s.el;
+  el.querySelector(".x").addEventListener("click", (e) => { e.stopPropagation(); removePlacement(s); });
+  el.addEventListener("click", (e) => e.stopPropagation());
+  el.addEventListener("pointerdown", (e) => {
+    if (e.target.classList.contains("x") || el.classList.contains("editing")) return;
+    e.preventDefault(); el.setPointerCapture(e.pointerId);
+    document.querySelectorAll(".placed.sel").forEach((o) => o.classList.remove("sel")); el.classList.add("sel");
+    const resizing = e.target.classList.contains("h");
+    const start = { mx: e.clientX, my: e.clientY, x: s.x, y: s.y, w: s.w, h: s.h, fontPx: s.fontPx };
+    const asset = s.type === "image" ? assetById(s.assetId) : null;
+    const move = (ev) => {
+      const dx = ev.clientX - start.mx, dy = ev.clientY - start.my;
+      if (resizing && s.type === "image") { s.w = Math.max(20, start.w + dx); s.h = s.w * start.h / start.w; }
+      else if (resizing) { s.fontPx = Math.max(6, start.fontPx * (1 + dx / 80)); }
+      else {
+        s.x = Math.min(Math.max(start.x + dx, -20), p.viewport.width - 20);
+        s.y = Math.min(Math.max(start.y + dy, -20), p.viewport.height - 20);
+      }
+      layout(s);
+      if (!resizing && asset) highlightTarget(zoneAt(s.pageNum, s.x + s.w / 2, s.y + s.h / 2, state.zones, s));
+    };
+    const up = () => {
+      el.removeEventListener("pointermove", move); el.removeEventListener("pointerup", up);
+      highlightTarget(null);
+      if (resizing || !asset) return;
+      const zone = zoneAt(s.pageNum, s.x + s.w / 2, s.y + s.h / 2, state.zones, s);
+      if (zone && zone.id !== s.zoneId) { Object.assign(s, fitToZone(zone, asset), { zoneId: zone.id }); layout(s); }
+      else if (!zone && s.zoneId) s.zoneId = null;
+      refreshZoneState();
+    };
+    el.addEventListener("pointermove", move); el.addEventListener("pointerup", up);
+  });
+}
+
+function removePlacement(s) {
+  s.el.remove();
+  state.placed = state.placed.filter((o) => o !== s);
+  for (const child of state.placed.filter((o) => o.parentId === s.id)) removePlacement(child);
+  refreshZoneState(); updateButtons();
+}
+
+$("signAllBtn").addEventListener("click", () => {
+  let n = 0;
+  for (const z of state.zones.filter((zz) => zz.enabled)) if (signZone(z)) n++;
+  if (n) setStatus(`Signed ${n} place(s). Drag to adjust, or use the corner handle to resize.`);
+});
+$("clearAllBtn").addEventListener("click", () => [...state.placed].forEach((s) => state.placed.includes(s) && removePlacement(s)));
+$("manualMode").addEventListener("change", updateManualMode);
+function updateManualMode() { for (const p of state.pages) p.overlay.classList.toggle("manual", $("manualMode").checked); }
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Delete" && e.key !== "Backspace") return;
+  if (document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
+  const sel = state.placed.find((s) => s.el.classList.contains("sel") && !s.el.classList.contains("editing"));
+  if (sel) removePlacement(sel);
+});
+
+function updateButtons() {
+  $("signAllBtn").disabled = !state.zones.length || !state.assets.length;
+  $("clearAllBtn").disabled = !state.placed.length;
+  $("downloadBtn").disabled = !state.pdfBytes || (!state.placed.length && !fieldsChanged().length);
+}
+
+/* ================= Writing the signed PDF ================= */
+// The standard PDF fonts only cover Western European characters.
+const winAnsi = (s) => s.replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[–—]/g, "-")
+  .replace(/[^\x20-\x7E\xA0-\xFF\n]/g, "?");
+const hexToRgb = (hex) => PDFLib.rgb(...[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255));
+
+$("downloadBtn").addEventListener("click", async () => {
+  try {
+    setStatus("Creating signed PDF...");
+    const { PDFDocument, StandardFonts, degrees } = PDFLib;
+    const doc = await PDFDocument.load(state.pdfBytes, { ignoreEncryption: true });
+    const pages = doc.getPages();
+    const helv = await doc.embedFont(StandardFonts.Helvetica);
+    const warnings = [];
+
+    // Form fields.
+    const changed = fieldsChanged();
+    if (changed.length || $("flatten").checked) {
+      const form = doc.getForm();
+      for (const f of changed) {
+        const v = fieldValue(f);
+        try {
+          if (f.type === "text") form.getTextField(f.name).setText(winAnsi(v));
+          else if (f.type === "checkbox") { const cb = form.getCheckBox(f.name); v ? cb.check() : cb.uncheck(); }
+          else if (f.type === "radio") { if (v) form.getRadioGroup(f.name).select(f.exportValue); }
+          else if (f.type === "choice") {
+            const fld = form.getField(f.name);
+            const opt = f.options.find((o) => o.exportValue === v);
+            const pick = fld.getOptions().includes(v) ? v : opt?.displayValue;
+            if (pick) fld.select(pick); else fld.clear?.();
+          }
+        } catch (err) { warnings.push(f.name); console.warn(f.name, err); }
+      }
+      try { form.updateFieldAppearances(helv); } catch (err) { console.warn(err); }
+      if ($("flatten").checked) {
+        try { form.flatten(); } catch (err) { warnings.push("locking fields"); console.warn(err); }
+      }
+    }
+
+    // Images and text.
+    const embedded = {};
+    for (const s of state.placed) {
+      const info = state.pages[s.pageNum - 1], vp = info.viewport, page = pages[s.pageNum - 1];
+      if (s.type === "image") {
+        const asset = assetById(s.assetId);
+        embedded[s.assetId] ||= await doc.embedPng(asset.dataUrl);
+        const [ox, oy] = vp.convertToPdfPoint(s.x, s.y + s.h);
+        page.drawImage(embedded[s.assetId], { x: ox, y: oy, width: s.w / vp.scale, height: s.h / vp.scale, rotate: degrees(info.rotation) });
+      } else {
+        const size = s.fontPx / vp.scale;
+        winAnsi(s.text).split("\n").forEach((line, i) => {
+          const [ox, oy] = vp.convertToPdfPoint(s.x + 1, s.y + 1 + s.fontPx * (0.945 + i * 1.2));
+          page.drawText(line, { x: ox, y: oy, size, font: helv, color: hexToRgb(s.color), rotate: degrees(info.rotation) });
+        });
+      }
+    }
+
+    const out = await doc.save();
+    const url = URL.createObjectURL(new Blob([out], { type: "application/pdf" }));
+    const a = document.createElement("a"); a.href = url; a.download = state.fileName; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+    setStatus(`Saved ${state.fileName}.` + (warnings.length ? ` These fields could not be filled: ${warnings.join(", ")}.` : ""), warnings.length > 0);
+  } catch (err) {
+    console.error(err);
+    setStatus("The signed PDF could not be created: " + err.message, true);
+  }
+});
+
+loadLibrary();
+updateButtons();
+</script>
+</body>
+</html>
